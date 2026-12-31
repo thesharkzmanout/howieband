@@ -130,9 +130,23 @@ impl Samples {
         self.at = v.as_mut_ptr();
         v
     }
-    pub fn on_disk(&self) -> bool { match &self.owner { Owner::Memory(_) => false, Owner::File { .. } => true, Owner::Moved(m) => m.on_disk() } }
+    pub fn on_disk(&self) -> bool {
+        match &self.owner {
+            Owner::Memory(_) => false,
+            #[cfg(unix)]
+            Owner::File { .. } => true,
+            Owner::Moved(m) => m.on_disk(),
+        }
+    }
     /// Bytes of memory that this sound holds, or of the disk when only this sound keeps the file. With 32 bits the app has only 3 GB of addresses, and a sound on the disk takes them too.
-    pub fn room(&self) -> usize { match &self.owner { Owner::Moved(m) => m.room(), Owner::File { own: false, .. } if cfg!(target_pointer_width = "64") => 1 << 12, _ => self.len * 4 } }
+    pub fn room(&self) -> usize {
+        match &self.owner {
+            Owner::Moved(m) => m.room(),
+            #[cfg(unix)]
+            Owner::File { own: false, .. } if cfg!(target_pointer_width = "64") => 1 << 12,
+            _ => self.len * 4,
+        }
+    }
     /// Brings a part from the disk, so the audio thread does not wait for it.
     pub fn touch(&self, from: usize, to: usize) {
         if !self.on_disk() { return }
