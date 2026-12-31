@@ -10,3 +10,4 @@ Pods/
 *.ipa
 *.apk
 local.properties
+dist-desktop/

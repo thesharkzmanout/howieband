@@ -38,7 +38,7 @@ function Fader({ t, showTip }: { t: Track; showTip: boolean }) {
 }
 
 export const Card = memo(function Card({ t, n, sel, off, tip }: { t: Track; n: number; sel: boolean; off: boolean; tip?: 'vol' | 'pan' | null }) {
-  return <div className={['tcard', off && 'off', t.collapsed && 'collapsed', sel && 'sel'].filter(Boolean).join(' ')} style={colorVar(t, off)} onClick={() => project.set({ selectedTrack: t.id })}>
+  return <div className={['tcard', off && 'off', t.collapsed && 'collapsed', sel && 'sel'].filter(Boolean).join(' ')} style={colorVar(t, off)} onClick={() => project.set({ selectedTrack: t.id })} onContextMenu={e => { e.preventDefault(); project.set({ selectedTrack: t.id }); openMenu(t.id, { left: Math.min(e.clientX, window.innerWidth - 170), top: Math.min(e.clientY, window.innerHeight - 280) }) }}>
     <div className="body">
       <span className="num t" style={{ display: 'flex', justifyContent: 'center', top: t.collapsed ? -1 : -1, height: t.collapsed ? 26 : 48, paddingTop: t.collapsed ? 3 : 9, width: 39, left: -8 }}>{n}</span>
       <div className="head" style={{ top: t.collapsed ? 6 : 8 }}><span className="t">{own(t.name)}</span>

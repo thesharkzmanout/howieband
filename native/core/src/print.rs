@@ -134,15 +134,22 @@ pub fn make(dir: &Path, key: u64, mut t: Track, room: u64, go: &mut dyn FnMut() 
 
 /// This thread works only when nothing else has work to do.
 pub fn step_back() {
-    extern "C" {
-        #[cfg(target_vendor = "apple")]
-        fn pthread_set_qos_class_self_np(class: u32, relative: i32) -> i32;
-        #[cfg(not(target_vendor = "apple"))]
-        fn setpriority(which: i32, who: u32, nice: i32) -> i32;
-    }
-    // SAFETY: both change only this thread. 0x11 = utility. Linux and Android: 0, 0 = this thread.
     #[cfg(target_vendor = "apple")]
-    unsafe { pthread_set_qos_class_self_np(0x11, 0); }
-    #[cfg(not(target_vendor = "apple"))]
-    unsafe { setpriority(0, 0, 10); }
+    unsafe {
+        extern "C" { fn pthread_set_qos_class_self_np(class: u32, relative: i32) -> i32; }
+        pthread_set_qos_class_self_np(0x11, 0);
+    }
+    #[cfg(all(unix, not(target_vendor = "apple")))]
+    unsafe {
+        extern "C" { fn setpriority(which: i32, who: u32, nice: i32) -> i32; }
+        setpriority(0, 0, 10);
+    }
+    #[cfg(windows)]
+    unsafe {
+        extern "system" {
+            fn GetCurrentThread() -> *mut std::ffi::c_void;
+            fn SetThreadPriority(h: *mut std::ffi::c_void, p: i32) -> i32;
+        }
+        SetThreadPriority(GetCurrentThread(), -1); // THREAD_PRIORITY_BELOW_NORMAL
+    }
 }

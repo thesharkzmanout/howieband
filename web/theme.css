@@ -1,12 +1,12 @@
 /* All colors of the app. Change --brand and every brand color follows. */
 @font-face { font-family: 'Albert Sans'; src: url(./fonts/AlbertSans.woff2) format('woff2'); font-weight: 300 800; font-display: block; }
 :root {
-  --brand: #1ed98a;
+  --brand: #f5c542;
   --rec: #f12c18;                                               /* record button: always red */
   --rec-dim: color-mix(in srgb, var(--rec) 50%, #000);          /* disabled record button */
   --brand-band: color-mix(in srgb, var(--brand) 28%, #000);     /* cycle band, off */
   --brand-band-on: color-mix(in srgb, var(--brand) 58%, #000);  /* cycle band, on */
-  --on-brand: #fff;
+  --on-brand: #0c0e13;
 
   --bg: #010101;
   --surface-1: #101214;

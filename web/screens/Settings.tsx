@@ -6,7 +6,7 @@ import { Account } from './Account'
 import { openReport } from '../report'
 import { own } from '../lang'
 import { findBluetooth, keyboards } from '../midi-in'
-import { isPhone } from '../studio'
+import { isDesktop, isPhone } from '../studio'
 import { tapFour } from '../rules'
 
 const taps: number[] = []
@@ -58,7 +58,7 @@ export function Settings() {
       <ListRow title="Input Device" sub={mine ? [own(mine.name), mine.kind].filter(Boolean).join(' · ') : 'System Preference'} height={57} onClick={open('inputDevice')} />
       {mics.channels > 1 && <ListRow title="Input Channel" sub={channelName(mics.channel, mics.phone)} height={57} onClick={open('inputChannel')} />}
       <ListRow title="Connected MIDI Devices" sub={keys || 'No MIDI Device'} height={57} onClick={() => ui.set({ toast: keys || 'No MIDI Device' })} />
-      {isPhone && <ListRow title="Bluetooth MIDI Devices" chevron height={48} onClick={findBluetooth} />}
+      {isPhone && !isDesktop && <ListRow title="Bluetooth MIDI Devices" chevron height={48} onClick={findBluetooth} />}
       {can ? <ListRow title="Monitoring" sub="Hear yourself in your headphones while you record." height={64} right={<Toggle label="Monitoring" checked={d.monitor} onChange={toggleMonitor} />} />
         : <ListRow title="Monitoring" sub="Track monitoring has been disabled to prevent audio feedback. Plug in your headphones to enable monitoring." height={97} disabled right={<Toggle label="Monitoring" checked={false} disabled onChange={() => {}} />} />}
       <ListRow title="Latency Fix" sub={d.latency.measuredMs === null ? 'Your recordings will be out of sync.' : `${Math.round(d.latency.measuredMs)} ms`} height={57} chevron onClick={open('latency')} />

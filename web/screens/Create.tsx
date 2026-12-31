@@ -9,6 +9,7 @@ import { library, newProject, openSaved } from '../keep'
 import type { SlotId } from '../routes'
 import { newVoice } from './tracks'
 import { locale, own } from '../lang'
+import { isDesktop } from '../studio'
 
 type Tool = [string, IconName, SlotId, string, string, ('AI' | 'BETA')?]
 const TOOLS: Tool[] = [
@@ -49,7 +50,8 @@ export function Create() {
     <div className="scroll">
       <div style={{ position: 'relative', height: 740 + shift }}>
         <section style={{ ...card(-400, 480), borderRadius: 0 }} />
-        <span className="t abs" style={{ left: 16, top: 37, fontSize: 22, lineHeight: '30px', fontWeight: 620 }}>Create</span>
+        {isDesktop ? <div className="howie-brand"><img src="/howie-icon.png" alt="HowieBand" /><span className="howie-name">HowieBand</span></div>
+          : <span className="t abs" style={{ left: 16, top: 37, fontSize: 22, lineHeight: '30px', fontWeight: 620 }}>Create</span>}
         <BugButton />
         <section style={card(89, 209)} />
         {tile('Start New Project', 'lines', 16, 104, 370, () => { newProject(); ui.set({ sheet: 'new' }) }, true)}

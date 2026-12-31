@@ -1,0 +1,208 @@
+name: Build HowieBand Desktop Ports (macOS ARM64, macOS Intel, Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies, build & run all web tests
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+  build-macos:
+    needs: test-web
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Rust (arm64 + x86_64 separate targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Install npm deps & build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run desktop Rust backend tests on macOS
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib
+
+      - name: Build, verify single-arch, and ad-hoc codesign SEPARATE macOS ARM64 & Intel ports
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            VERSION="0.1.31"
+          fi
+          mkdir -p dist-desktop/_stage
+
+          build_mac_port() {
+            local RUST_TARGET="$1"    # aarch64-apple-darwin | x86_64-apple-darwin
+            local LIPO_ARCH="$2"      # arm64 | x86_64
+            local FOLDER_LABEL="$3"   # "HowieBand for Mac (Apple Silicon)" | "HowieBand for Mac (Intel)"
+            local ZIP_SUFFIX="$4"     # AppleSilicon-arm64 | Intel-amd64
+
+            echo "==> Building HowieBand macOS ${ZIP_SUFFIX} (single-arch ${LIPO_ARCH}, never universal)"
+            (cd desktop && npx tauri build --target "$RUST_TARGET" --bundles app)
+
+            local SRC_APP="desktop/src-tauri/target/${RUST_TARGET}/release/bundle/macos/HowieBand.app"
+            local OUT_DIR="dist-desktop/_stage/${LIPO_ARCH}/${FOLDER_LABEL}"
+            mkdir -p "$OUT_DIR"
+            cp -R "$SRC_APP" "$OUT_DIR/HowieBand.app"
+            cp desktop/docs/macOS-Read-Me.txt "$OUT_DIR/how to open it.txt"
+            cp LICENSE "$OUT_DIR/LICENSE.txt"
+            cp NOTICE.md "$OUT_DIR/NOTICE.md"
+
+            # Assert strictly single-arch Mach-O (never universal)
+            local EXEC_NAME BIN ARCHS
+            EXEC_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$OUT_DIR/HowieBand.app/Contents/Info.plist")"
+            BIN="$OUT_DIR/HowieBand.app/Contents/MacOS/${EXEC_NAME}"
+            ARCHS="$(lipo -archs "$BIN")"
+            echo "Verified lipo -archs: $ARCHS"
+            if [[ "$ARCHS" != "$LIPO_ARCH" ]]; then
+              echo "ERROR: expected single-arch '$LIPO_ARCH', got '$ARCHS'" >&2
+              exit 1
+            fi
+
+            # Clean ad-hoc signature with audio-input entitlements
+            codesign --force --deep --sign - --entitlements desktop/src-tauri/Entitlements.plist "$OUT_DIR/HowieBand.app"
+            codesign --verify --deep --strict --verbose=2 "$OUT_DIR/HowieBand.app"
+
+            # Archive with ditto to preserve bundle metadata & code signatures
+            ditto -c -k --sequesterRsrc --keepParent \
+              "$OUT_DIR" \
+              "dist-desktop/HowieBand-v${VERSION}-macOS-${ZIP_SUFFIX}.zip"
+          }
+
+          build_mac_port "aarch64-apple-darwin" "arm64"  "HowieBand for Mac (Apple Silicon)" "AppleSilicon-arm64"
+          build_mac_port "x86_64-apple-darwin"  "x86_64" "HowieBand for Mac (Intel)"         "Intel-amd64"
+          ls -lh dist-desktop/HowieBand-*.zip
+
+      - name: Upload macOS port artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: howieband-macos
+          path: dist-desktop/HowieBand-v*-macOS-*.zip
+
+  build-windows:
+    needs: test-web
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Rust (x86_64-pc-windows-msvc)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install npm deps & build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run desktop Rust backend tests on Windows
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib
+
+      - name: Build Windows x64 installer + portable zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME -replace '^v', '' } else { "0.1.31" }
+
+          Push-Location desktop
+          npx tauri build --bundles nsis
+          Pop-Location
+
+          New-Item -ItemType Directory -Force -Path dist-desktop | Out-Null
+
+          # 1. Copy NSIS installer
+          $nsis = Get-ChildItem "desktop/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS installer not found" }
+          Copy-Item $nsis.FullName "dist-desktop/HowieBand-v${version}-Windows-amd64-Setup.exe"
+
+          # 2. Build portable ZIP with HowieBand.exe + Read me + License
+          $stage = "dist-desktop/_win_stage/HowieBand"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "desktop/src-tauri/target/release/howieband.exe" "$stage/HowieBand.exe"
+          Copy-Item "desktop/docs/Windows-Read-Me.txt" "$stage/Read me.txt"
+          Copy-Item "LICENSE" "$stage/LICENSE.txt"
+          Copy-Item "NOTICE.md" "$stage/NOTICE.md"
+          Compress-Archive -Path $stage -DestinationPath "dist-desktop/HowieBand-v${version}-Windows-amd64-Portable.zip" -Force
+
+          Get-ChildItem dist-desktop/HowieBand-*
+
+      - name: Upload Windows port artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: howieband-windows
+          path: |
+            dist-desktop/HowieBand-v*-Windows-amd64-Setup.exe
+            dist-desktop/HowieBand-v*-Windows-amd64-Portable.zip
+
+  publish-desktop:
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download macOS ports
+        uses: actions/download-artifact@v4
+        with:
+          name: howieband-macos
+          path: release-dist
+
+      - name: Download Windows ports
+        uses: actions/download-artifact@v4
+        with:
+          name: howieband-windows
+          path: release-dist
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-dist
+          sha256sum HowieBand-* > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - name: Upload combined desktop bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: howieband-desktop-all-ports
+          path: release-dist/*
+
+      - name: Publish GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-dist/*
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true

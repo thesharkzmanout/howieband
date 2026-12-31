@@ -6,7 +6,7 @@ export const LOOKS = [['', 'System Theme', 'System Theme'], ['dark', 'Dark', 'Da
 /** Nothing saved = the theme of the phone. */
 export const isDark = (choice: unknown, phone: boolean) => choice === 'dark' || choice !== 'light' && phone
 
-export function followTheme(saved: typeof shelf) {
-  const phone = matchMedia('(prefers-color-scheme:dark)'), put = () => { document.documentElement.classList.toggle('dark', isDark(saved.get().extra.look, phone.matches)) }
+export function followTheme(saved: typeof shelf, desktopDefaultDark = false) {
+  const phone = matchMedia('(prefers-color-scheme:dark)'), put = () => { document.documentElement.classList.toggle('dark', isDark(saved.get().extra.look, desktopDefaultDark || phone.matches)) }
   saved.on(put); phone.addEventListener('change', put); put()
 }

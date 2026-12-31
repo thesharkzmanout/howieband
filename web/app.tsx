@@ -5,11 +5,12 @@ import { Capacitor, SystemBarType, SystemBars, SystemBarsStyle } from '@capacito
 import './theme.css'
 import './ui/ui.css'
 import './screens/screens.css'
+import './desktop.css'
 import { Dialog, DialogButtons, Field, Menu, TOAST_MS, Toast, TopBar, useToasts } from './ui'
 import { gate } from './gate'
 import { goBack, still } from './feel'
 import { Safe } from './broken'
-import { isPhone, plugin } from './studio'
+import { isDesktop, isPhone, plugin } from './studio'
 import { lang, own, speak, t } from './lang'
 import { hasTakes, showTakes, takeRows } from './screens/Takes'
 import { dropAllTakes, duplicateTrack, editTrack, moveTrack, project, shelf, stop, ui, type UI } from './store'
@@ -118,6 +119,7 @@ function Studio() {
   const shown = still() ? tab : page, open = openPanel(u)
   return <>
     <TopBar tabs={[...TABS]} tab={tab} onExit={exit} onSave={() => ui.set({ slot: 'save', panel: null })} onTab={openTab} />
+    {isDesktop && <div className="howie-top-badge"><img src="/howie-icon.png" alt="HowieBand" /><span>HowieBand</span></div>}
     <main className="stage">
       <div key={shown} className={still() ? 'view' : 'view in'}>
         {shown === 'settings' ? <Settings /> : <>
@@ -178,7 +180,7 @@ function watchStatusBar() {
     if (light === !dark) return
     light = !dark
     document.body.style.background = light ? 'var(--light-card)' : ''
-    if (isPhone) SystemBars.setStyle({ style: light && !black ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {})
+    if (Capacitor.isNativePlatform()) SystemBars.setStyle({ style: light && !black ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {})
   }
   new MutationObserver(() => { if (!queued) queued = window.setTimeout(look, 60) }).observe(document.getElementById('root')!, { childList: true, subtree: true })
   // Another theme changes the color, but not the page.
@@ -204,13 +206,14 @@ const route = () => {
 async function boot() {
   speak(await language())
   watchKeys()
+  if (isDesktop) await import('./desktop').then(m => m.installDesktopControls())
   // Also before the sign-in: a person who cannot sign in can tell that.
   if (isPhone) plugin.addListener('report', reportFromIcon)
   if (Capacitor.isNativePlatform()) await gate()
   if (isPhone) useSound(phone)
   const again = still() ? false : await start().catch(() => false)
   ui.set({ screen: again ? 'studio' : 'create' })
-  followTheme(shelf)
+  followTheme(shelf, isDesktop)
   route()
   watchTurn(() => ({ ...ui.get(), view: bx.get().view, midi: bx.get().mode === 'midi', report: report.get().open }), [ui, bx, report])
   window.addEventListener('hashchange', route)
@@ -218,7 +221,7 @@ async function boot() {
   requestAnimationFrame(watchStatusBar)
   if (!isPhone) return
   // The first start: old songs can come along. The user can skip it. Then comes the step about the bug button (step.ts).
-  if (!again && !still() && !seen()) ui.set({ slot: 'move', panel: 'first' })
+  if (!again && !still() && !seen() && !isDesktop) ui.set({ slot: 'move', panel: 'first' })
   void watch()
   await open()
   openMidi().catch(e => console.warn('midi', e))

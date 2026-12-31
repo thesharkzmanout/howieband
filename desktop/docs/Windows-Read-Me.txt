@@ -1,0 +1,29 @@
+HowieBand for Windows (64-bit x86_64)
+
+START:
+- Portable ZIP: Extract anywhere and double-click HowieBand.exe.
+- Setup EXE: Run HowieBand-v0.1.31-Windows-amd64-Setup.exe to install with Start Menu shortcut.
+- If Windows SmartScreen says "Windows protected your PC", click "More info", then "Run anyway".
+- Requires Windows 10 or Windows 11 (WebView2 Runtime is built into Windows 11 and modern Windows 10).
+
+DESKTOP CONTROLS & SHORTCUTS:
+- Space: Play / Pause
+- Enter / Home: Rewind to start
+- R: Record / Stop (in Arrange view)
+- M: Toggle Metronome   |   L or C: Toggle Loop Cycle
+- Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y): Undo / Redo
+- Ctrl+S: Save / Export Project   |   Ctrl+M: Toggle Mixer
+- Ctrl + Scroll (or Ctrl+ / Ctrl- / Ctrl+0): Zoom timeline
+- Shift + Scroll: Pan timeline
+- Right-click any track header: Track options menu
+- Drag & drop WAV, MP3, M4A, FLAC, OGG, MIDI, ZIP, or .labband files onto the window to import
+- Z-M / Q-I: Play live instrument / sampler / drum keys when an instrument panel is open
+- USB MIDI keyboards connect automatically via Windows MIDI
+
+AUDIO & EXPORTS:
+- Real-time audio uses Windows WASAPI (automatically handles 44.1 kHz, 48 kHz, and 96 kHz devices).
+- Built-in native export to WAV, MP3 (320 kbps), FLAC, OGG, MIDI, and .labband project archives.
+
+LICENSE:
+HowieBand is a desktop fork of LabBand licensed under AGPL-3.0-or-later.
+See LICENSE and NOTICE.md for full attribution and license terms.

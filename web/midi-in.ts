@@ -3,7 +3,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { lastTake, makeStore, project, ui, type Track } from './store'
 import { sampler, touchNote, touchWheel } from './packs/beats/song'
 import { engine } from './engine'
-import { isPhone } from './studio'
+import { isPhone, isTauri } from './studio'
 
 /** `id`: the keyboard, or one of its plugs ("12/0"). `at`: the clock of the phone (ms, as Date.now) when these bytes came. */
 export type Bytes = { id: string; at: number; bytes: number[] }
@@ -16,7 +16,7 @@ export interface MidiPlugin {
   /** A keyboard came or went. */
   addListener(event: 'keyboards', cb: (data: { list: { id: string; name: string }[] }) => void): Promise<PluginListenerHandle>
 }
-const plugin = registerPlugin<MidiPlugin>('Midi', typeof window !== 'undefined' && window.__core ? { web: () => import('./host').then(m => m.midi) } : {})
+const plugin = registerPlugin<MidiPlugin>('Midi', isTauri ? { web: () => import('./desktop').then(m => m.desktopMidi) } : typeof window !== 'undefined' && window.__core ? { web: () => import('./host').then(m => m.midi) } : {})
 export const keyboards = makeStore({ list: [] as { id: string; name: string }[] })
 
 /** Reads the bytes of one keyboard. They can stop in the middle of a message, and the next part begins there. Gives only messages with two values: notes, controllers and the bend. */

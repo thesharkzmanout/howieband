@@ -1,0 +1,33 @@
+HowieBand for macOS (Desktop Edition)
+
+Make sure you downloaded the port matching your Mac (never universal):
+- Apple Silicon (M1 / M2 / M3 / M4): HowieBand-v0.1.31-macOS-AppleSilicon-arm64.zip
+- Intel Mac (x86_64):                HowieBand-v0.1.31-macOS-Intel-amd64.zip
+
+HOW TO OPEN IT (first time only):
+1. Drag "HowieBand.app" into your Applications folder.
+2. Double-click "HowieBand.app".
+3. If macOS says Apple could not verify the app:
+   - Click Done (do NOT click Move to Trash).
+   - Open System Settings > Privacy & Security, scroll down, and click "Open Anyway".
+4. Or run this one-liner once in Terminal:
+     xattr -cr "/Applications/HowieBand.app"
+   Then double-click HowieBand.app normally.
+
+DESKTOP CONTROLS & SHORTCUTS:
+- Space: Play / Pause
+- Enter / Home: Rewind to start
+- R: Record / Stop (in Arrange view)
+- M: Toggle Metronome   |   L or C: Toggle Loop Cycle
+- Cmd+Z / Cmd+Shift+Z: Undo / Redo
+- Cmd+S: Save / Export Project   |   Cmd+M: Toggle Mixer
+- Cmd + Scroll / Trackpad Pinch (or Cmd+ / Cmd- / Cmd+0): Zoom timeline
+- Shift + Scroll (or horizontal two-finger swipe): Pan timeline
+- Right-click any track header: Track options menu
+- Drag & drop WAV, MP3, M4A, FLAC, OGG, MIDI, ZIP, or .labband files onto the window to import
+- Z-M / Q-I: Play live instrument / sampler / drum keys when an instrument panel is open
+- USB & virtual MIDI keyboards connect automatically via CoreMIDI
+
+LICENSE:
+HowieBand is a desktop fork of LabBand licensed under AGPL-3.0-or-later.
+See LICENSE and NOTICE.md for full attribution and license terms.

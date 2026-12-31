@@ -71,11 +71,15 @@ export interface StudioPlugin {
   addListener(event: 'decoding', cb: (data: { file: string; part: number }) => void): Promise<PluginListenerHandle>
 }
 
-declare global { interface Window { __core?: boolean; /** Android: a touch without the queue of the commands. False = not taken. */ studioFingers?: { touch(track: string, note: number, vel: number): boolean } } }
-/** The core is there: on a phone, or in a test browser with scripts/drive.mjs --sound. */
-export const isPhone = Capacitor.isNativePlatform() || !!window.__core
+declare global { interface Window { __core?: boolean; __TAURI_INTERNALS__?: unknown; /** Android/Desktop: a touch without the queue of the commands. False = not taken. */ studioFingers?: { touch(track: string, note: number, vel: number): boolean } } }
+/** Running inside the native Tauri desktop app (macOS / Windows / Linux). */
+export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+/** Desktop layout mode (Tauri app, or ?desktop=1 preview). */
+export const isDesktop = isTauri || (typeof window !== 'undefined' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('desktop') === '1')
+/** The core is there: on a phone, in the desktop app, or in a test browser with scripts/drive.mjs --sound. */
+export const isPhone = Capacitor.isNativePlatform() || isTauri || !!window.__core
 export const isIphone = Capacitor.getPlatform() === 'ios'
-export const plugin = registerPlugin<StudioPlugin>('Studio', window.__core ? { web: () => import('./host').then(m => m.host) } : {})
+export const plugin = registerPlugin<StudioPlugin>('Studio', isTauri ? { web: () => import('./desktop').then(m => m.desktopStudio) } : window.__core ? { web: () => import('./host').then(m => m.host) } : {})
 
 export function read<T = unknown>(text: string): { result: T; state: State } {
   const reply = JSON.parse(text) as Reply<T>

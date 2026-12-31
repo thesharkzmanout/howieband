@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "desktop:dev": "cd desktop && npx tauri dev",
+    "desktop:build": "npm run build && cd desktop && npx tauri build",
     "sync": "npm run build && cap sync",
     "test": "node web/packs/move/names.test.ts && node web/newer.test.ts && node web/look.test.ts && node web/verbs.test.ts && node web/styles.test.ts && node web/grid.test.ts && node web/taps.test.ts && node web/mixer.test.ts && node web/presets.test.ts && node web/turns.test.ts && node web/report.test.ts && node web/step.test.ts && node web/quiet.test.ts && node web/auto.test.ts && node web/merge.test.ts && node web/retune.test.ts && node web/select.test.ts && node web/frozen.test.ts && node web/away.test.ts && node web/count.test.ts && node web/inputs.test.ts && node web/leave.test.ts && node web/export.test.ts && node web/midi.test.ts && node web/formats.test.ts && node web/import.test.ts && node web/tempo.test.ts && node web/film.test.ts && node web/overlay.test.ts && node web/mix.test.ts && node web/packs/video/sound.test.ts && node web/pads.test.ts && node web/fingers.test.ts && node web/bring.test.ts && node web/update.test.ts && node web/broken.test.ts && node web/trainer.test.ts && node web/denoise.test.ts && node web/split.test.ts && node web/packs.test.ts && node web/words.test.ts && node web/folders.test.ts && node web/lang/lang.test.ts && node android/app/src/hostTest/touch.test.ts"
   },
@@ -14,11 +16,13 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
+    "@tauri-apps/api": "^2.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

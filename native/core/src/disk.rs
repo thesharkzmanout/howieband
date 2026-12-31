@@ -2,6 +2,7 @@
 use std::fs::{self, File};
 use std::io;
 use std::ops::Deref;
+#[cfg(unix)]
 use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -9,6 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use crate::clip::Moved;
 use crate::wav::{FloatWriter, HEADER};
 
+#[cfg(unix)]
 mod sys {
     use std::ffi::c_void;
     extern "C" {
@@ -26,7 +28,8 @@ mod sys {
     pub const READ: i32 = 1;
     pub const PRIVATE: i32 = 2;
 }
-/// Free bytes for the app on the disk with this folder. None = the phone does not say it.
+/// Free bytes for the app on the disk with this folder. None = the system does not say it.
+#[cfg(unix)]
 pub fn free(dir: &Path) -> Option<u64> {
     let dir = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()).ok()?;
     let mut s = std::mem::MaybeUninit::<sys::Space>::zeroed();
@@ -34,7 +37,24 @@ pub fn free(dir: &Path) -> Option<u64> {
     let s = unsafe { if sys::statvfs(dir.as_ptr(), s.as_mut_ptr()) != 0 { return None } s.assume_init() };
     Some(s.ours as u64 * s.part as u64)
 }
-enum Owner { Memory(Vec<f32>), File { at: *mut std::ffi::c_void, bytes: usize, /** Only this sound keeps the file. */ own: bool }, /** The slice is empty: `Clip::at` makes the numbers. */ Moved(Box<Moved>) }
+#[cfg(windows)]
+pub fn free(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    extern "system" {
+        fn GetDiskFreeSpaceExW(dir: *const u16, avail: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+    }
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let (mut avail, mut total, mut free_bytes) = (0u64, 0u64, 0u64);
+    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut avail, &mut total, &mut free_bytes) };
+    (ok != 0).then_some(avail)
+}
+enum Owner {
+    Memory(Vec<f32>),
+    #[cfg(unix)]
+    File { at: *mut std::ffi::c_void, bytes: usize, /** Only this sound keeps the file. */ own: bool },
+    /** The slice is empty: `Clip::at` makes the numbers. */
+    Moved(Box<Moved>),
+}
 /// Reads like a slice of numbers. The numbers are in memory or in a file of floats.
 pub struct Samples { at: *const f32, len: usize, owner: Owner }
 // SAFETY: nobody writes to the numbers after they are made, and the owner keeps them until the end.
@@ -48,9 +68,14 @@ impl Deref for Samples {
     // SAFETY: `at` and `len` come from the owner that lives in the same struct.
     fn deref(&self) -> &[f32] { unsafe { std::slice::from_raw_parts(self.at, self.len) } }
 }
-impl Drop for Samples { fn drop(&mut self) { if let Owner::File { at, bytes, .. } = self.owner { unsafe { sys::munmap(at, bytes); } } } }
+impl Drop for Samples {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if let Owner::File { at, bytes, .. } = self.owner { unsafe { sys::munmap(at, bytes); } }
+    }
+}
 impl Samples {
-    /// A WAV file of floats with our own 44-byte header. None = another kind of file, or the phone says no.
+    /// A WAV file of floats with our own 44-byte header. None = another kind of file, or the system says no.
     pub fn map(path: &Path) -> Option<(Self, u16)> {
         use std::io::Read;
         let mut file = File::open(path).ok()?;
@@ -59,14 +84,27 @@ impl Samples {
         let n = |i: usize| u16::from_le_bytes([head[i], head[i + 1]]);
         if n(20) != 3 || n(34) != 32 || !(1..=2).contains(&n(22)) { return None }
         let bytes = usize::try_from(file.metadata().ok()?.len()).ok()?;
-        let len = (bytes - HEADER as usize) / 4;
+        let len = (bytes.checked_sub(HEADER as usize)?) / 4;
         if len == 0 { return None }
-        // SAFETY: a new read-only view of a whole file. The app never makes a finished sound file shorter; it only deletes it, and then the view stays good.
-        let at = unsafe { sys::mmap(std::ptr::null_mut(), bytes, sys::READ, sys::PRIVATE, file.as_raw_fd(), 0) };
-        if at as isize == -1 || at.is_null() { return None }
-        // SAFETY: the header has 44 bytes, so the floats begin at a multiple of 4 inside of the view.
-        let first = unsafe { at.cast::<u8>().add(HEADER as usize) }.cast::<f32>();
-        Some((Self { at: first, len, owner: Owner::File { at, bytes, own: false } }, n(22)))
+        #[cfg(unix)]
+        {
+            // SAFETY: a new read-only view of a whole file. The app never makes a finished sound file shorter; it only deletes it, and then the view stays good.
+            let at = unsafe { sys::mmap(std::ptr::null_mut(), bytes, sys::READ, sys::PRIVATE, file.as_raw_fd(), 0) };
+            if at as isize == -1 || at.is_null() { return None }
+            // SAFETY: the header has 44 bytes, so the floats begin at a multiple of 4 inside of the view.
+            let first = unsafe { at.cast::<u8>().add(HEADER as usize) }.cast::<f32>();
+            Some((Self { at: first, len, owner: Owner::File { at, bytes, own: false } }, n(22)))
+        }
+        #[cfg(windows)]
+        {
+            let mut raw = vec![0u8; len * 4];
+            file.read_exact(&mut raw).ok()?;
+            let mut floats = Vec::with_capacity(len);
+            for chunk in raw.chunks_exact(4) {
+                floats.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+            }
+            Some((Self::from(floats), n(22)))
+        }
     }
     pub fn moved(m: Moved) -> Self { Self { at: std::ptr::NonNull::dangling().as_ptr(), len: 0, owner: Owner::Moved(Box::new(m)) } }
     #[inline]
@@ -78,8 +116,10 @@ impl Samples {
         // `print::list` takes a file with such a name away at the next start.
         let path = dir.join(format!("new-{}.half", COUNT.fetch_add(1, Relaxed)));
         let made = FloatWriter::create(&path, if stereo { 2 } else { 1 }).and_then(|mut w| { make(&mut |p| w.write(p))?; w.commit() });
+        #[allow(unused_mut)]
         let mut sound = made.ok().and_then(|_| Self::map(&path)).map(|s| s.0);
         let _ = fs::remove_file(&path);
+        #[cfg(unix)]
         if let Some(Self { owner: Owner::File { own, .. }, .. }) = &mut sound { *own = true }
         sound
     }

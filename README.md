@@ -1,56 +1,80 @@
-# LabBand
+# HowieBand
 
-LabBand is a free music studio for iPhone and Android. You record your voice, play instruments, build beats and mix a song on the phone. The songs stay on the phone.
+<p align="center">
+  <img src="desktop/src-tauri/icons/icon.png" alt="HowieBand — Widemouth Howie Logo" width="144"/>
+</p>
 
-## What you can do
+**HowieBand** is a native **macOS & Windows desktop port** of [LabBand](https://github.com/blueturboguy07/labband) — keeping the exact real Rust audio/DSP core (`native/core`) and LabBand studio engine intact, wrapped in **Tauri v2** with native CoreAudio/WASAPI audio I/O, hardware MIDI, offline launch (no mobile sign-in required), Widemouth Howie branding, and a desktop-optimized GUI.
 
-- Record voice and instruments on many tracks, with takes, count-in and metronome
-- Tune the voice to the key of the song, live or after the recording
-- Use drum machines, a drum pad, keys, bass, strings, a sampler with AutoSlice and a looper with live effects
-- Cut, copy, loop, stretch and automate each track, and change notes in the MIDI editor
-- Add effects, describe a sound in words to get a preset, and change a preset with words
-- Clean a voice, change the voice, add harmony voices, and move single notes with Retune
-- Split a song into voice, drums, bass and more, turn a sound into MIDI, and find similar sounds
-- Mix all tracks with AutoMix, choose a mastering style, or match the sound of another song
-- Export the song as WAV or M4A, and each track as MIDI
-- Bring your songs from BandLab: stems or a ZIP become a project that sounds the same, and MIDI files add the notes
+## Desktop Ports
 
-## Bring a song from BandLab
+- **macOS Apple Silicon (`arm64`)** — `HowieBand-v0.1.31-macOS-AppleSilicon-arm64.zip` (strictly single-arch `arm64`, ad-hoc codesigned)
+- **macOS Intel (`x86_64`)** — `HowieBand-v0.1.31-macOS-Intel-amd64.zip` (strictly single-arch `x86_64`, ad-hoc codesigned)
+- **Windows (`x86_64`)** — `HowieBand-v0.1.31-Windows-amd64-Setup.exe` (installer) & `HowieBand-v0.1.31-Windows-amd64-Portable.zip` (portable `.exe`)
 
-LabBand asks at the first start. Later you find it under Import File on the Create page and in the Settings.
+*(No universal macOS binaries — Apple Silicon and Intel are built and packaged completely separately.)*
 
-1. **On a computer:** open bandlab.com, go to your Library, click the three dots next to a song, then Download Stems. Choose WAV. Download the finished song too.
-2. **Or in the BandLab app:** open the song, tap Mix View, tap the three dots of a track, then Export as WAV. Choose LabBand in the list of apps. Do this for each track.
-3. Choose all files of the song in LabBand. A ZIP is fine.
+---
 
-LabBand puts each track in its place. With the finished song it measures how loud each track is in the mix, and sets the faders and pan knobs. BandLab prints its effects into the stems, so the old effects stay in the sound and you cannot switch them off. MIDI files become tracks with notes.
+## What's Inside (100% Real LabBand Engine + Desktop Polish)
 
-## Install
+### Full Audio & Studio Core (`native/core` — untouched DSP)
+- Multi-track audio & MIDI recording with takes, count-in, metronome, and latency calibration
+- Live and offline vocal pitch tuning (**AutoPitch** + **Retune**), Voice Cleaner, Voice Changer, Harmonizer
+- Drum Machine, Drum Pads, Keys, Bass, Strings, Sampler with AutoSlice, Looper with live FX, and MIDI Roll
+- Cut, copy, loop, time-stretch, transpose, fades, and per-parameter automation
+- **Splitter** (vocals, drums, bass, more), **Audio-to-MIDI**, **AutoMix**, and Mastering presets
+- Import songs/stems/ZIPs from **BandLab** and export as **WAV**, **MP3 (320 kbps)**, **FLAC**, **OGG**, **M4A** (macOS native / ffmpeg), **MIDI**, or `.labband` project archives
 
-- **Android:** open `LabBand-<version>.apk` from the latest release on the phone. It works on Android 8 or newer, on phones with 64 bits and with 32 bits (ARMv7).
-- **iPhone:** the file `LabBand-<version>.ipa` has no Apple profile. An installer such as Iris signs it with your own Apple ID.
+### Desktop-Optimized GUI & Native Backend (`desktop/`, `web/desktop.ts`, `web/desktop.css`)
+- **Offline out of the box:** opens straight into HowieBand without mobile `publik` sign-in.
+- **Native Desktop Audio & MIDI:** CoreAudio on macOS & WASAPI on Windows (`cpal` + lock-free `rtrb` mic ring + automatic sample-rate conversion for 44.1 / 48 / 96 kHz interfaces), plus automatic USB/virtual MIDI keyboard hot-plug via `midir`.
+- **Pure-Rust Multi-Codec Audio Import:** built-in `symphonia` decoder for WAV, MP3, M4A/AAC, FLAC, OGG, AIFF, and ALAC, plus native Open/Save As dialogs (`rfd`) and **drag-and-drop** onto the window.
+- **Desktop Ergonomics & Shortcuts:**
+  - Centered widescreen Create/Settings cards, full-bleed widescreen Arrange/Mixer/Instruments, visible high-contrast thin scrollbars, mouse hover/press states, keyboard `:focus-visible` rings, and dark studio default with Widemouth Howie gold (`#f5c542`) accents.
+  - **Transport & Editing:** `Space` (Play/Pause), `Enter`/`Home` (Rewind), `R` (Record), `M` (Metronome), `L`/`C` (Loop), `Cmd/Ctrl+Z` (Undo), `Cmd/Ctrl+Shift+Z` (Redo), `Cmd/Ctrl+S` (Save/Export), `Cmd/Ctrl+M` (Mixer), `Esc` (Back/Close).
+  - **Mouse & Trackpad:** `Cmd/Ctrl + Scroll` or pinch to zoom timeline, `Shift + Scroll` or horizontal swipe to pan, right-click any track header for Track Options.
+  - **Live QWERTY Keys:** `Z–M` and `Q–I` play live Instrument, Sampler, and Drum notes directly into the Rust core.
 
-The app opens with Sign in with publik. publik gets the sign-in, the count of app opens, and the bug reports that you send with the round button at the top right. It gets no songs and no recordings.
+---
 
-## Not ready yet
+## System Requirements
 
-This is an early version. Video, collaboration and cloud copies are not in the app. The Android version is tested on an emulator only.
+| | Minimum | Recommended |
+| :--- | :--- | :--- |
+| **OS** | macOS 13.0 (Ventura)+, or Windows 10 (64-bit, WebView2) | macOS 14/15+, or Windows 11 (64-bit) |
+| **CPU** | 64-bit dual-core (`x86_64` or Apple Silicon M1) | Quad-core+ (`x86_64` or Apple Silicon M1/M2/M3/M4) |
+| **RAM** | 4 GB | 8 GB+ (16 GB for multi-stem & Splitter sessions) |
+| **Storage** | 100 MB free (app) | 2 GB+ SSD free (recordings, stems, exports) |
+| **Display** | 1280 × 720 | 1920 × 1080+ (HiDPI / Retina supported) |
+| **Audio** | Built-in speakers / mic | Audio interface (CoreAudio / WASAPI) + USB MIDI controller |
 
-All tools work on the phone with plain signal processing. There is no trained AI model in the app. The Splitter is good with a clear lead voice, drums and bass. Guitar, piano and strings are only a rough guess.
+### First-Time macOS Launch
+Because releases are ad-hoc signed rather than Apple Developer notarized:
+1. Download the zip matching your Mac (**AppleSilicon-arm64** or **Intel-amd64**) and drag **`HowieBand.app`** to **Applications**.
+2. If macOS shows a web-download warning on first launch, click **Done** → open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/HowieBand.app"` once in Terminal).
 
-## Build
+---
 
-You need Node 24, Rust, and Xcode or the Android SDK with NDK 29.
+## Build Locally
 
-```sh
+You need **Node 22/24** and **Rust (stable)**.
+
+```bash
 npm ci
 npm run build
-scripts/ios-ipa.sh                                    # iPhone, signed with your team
-npx cap sync android && cd android && ./gradlew :app:assembleDebug   # Android
+npm test
+
+# Run desktop Rust backend tests (core commands, resampler, WAV/MP3/M4A decoder)
+cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib
+
+# Build desktop app for your current OS
+npm run desktop:build
 ```
 
-One web app (`web/`) runs in Capacitor on both phones. The sound is one Rust core (`native/core`). `contracts/CONNECTOR.md` describes the link between the two. `web/README.md` explains the screens.
+Pushing a `v*` tag triggers [`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) to test and publish separate macOS Apple Silicon (`arm64`), macOS Intel (`x86_64`), and Windows (`x86_64`) builds.
 
-## License
+## License & Attribution
 
-AGPL-3.0-or-later, see `LICENSE`. The sound core uses the `dsp` and `math` code of openDAW. `NOTICE.md` lists the other parts.
+Licensed under **AGPL-3.0-or-later** — see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).
+HowieBand is a desktop fork of [blueturboguy07/labband](https://github.com/blueturboguy07/labband), whose audio core uses the `dsp` and `math` crates of openDAW.
