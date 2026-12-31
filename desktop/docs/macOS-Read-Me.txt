@@ -1,8 +1,8 @@
 HowieBand for macOS (Desktop Edition)
 
 Make sure you downloaded the port matching your Mac (never universal):
-- Apple Silicon (M1 / M2 / M3 / M4): HowieBand-v0.1.31-macOS-AppleSilicon-arm64.zip
-- Intel Mac (x86_64):                HowieBand-v0.1.31-macOS-Intel-amd64.zip
+- Apple Silicon (M1 / M2 / M3 / M4): HowieBand-v1.0.0-macOS-AppleSilicon-arm64.zip
+- Intel Mac (x86_64):                HowieBand-v1.0.0-macOS-Intel-amd64.zip
 
 HOW TO OPEN IT (first time only):
 1. Drag "HowieBand.app" into your Applications folder.

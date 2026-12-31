@@ -2,7 +2,7 @@ HowieBand for Windows (64-bit x86_64)
 
 START:
 - Portable ZIP: Extract anywhere and double-click HowieBand.exe.
-- Setup EXE: Run HowieBand-v0.1.31-Windows-amd64-Setup.exe to install with Start Menu shortcut.
+- Setup EXE: Run HowieBand-v1.0.0-Windows-amd64-Setup.exe to install with Start Menu shortcut.
 - If Windows SmartScreen says "Windows protected your PC", click "More info", then "Run anyway".
 - Requires Windows 10 or Windows 11 (WebView2 Runtime is built into Windows 11 and modern Windows 10).
 

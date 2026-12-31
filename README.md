@@ -8,9 +8,9 @@
 
 ## Desktop Ports
 
-- **macOS Apple Silicon (`arm64`)** — `HowieBand-v0.1.31-macOS-AppleSilicon-arm64.zip` (strictly single-arch `arm64`, ad-hoc codesigned)
-- **macOS Intel (`x86_64`)** — `HowieBand-v0.1.31-macOS-Intel-amd64.zip` (strictly single-arch `x86_64`, ad-hoc codesigned)
-- **Windows (`x86_64`)** — `HowieBand-v0.1.31-Windows-amd64-Setup.exe` (installer) & `HowieBand-v0.1.31-Windows-amd64-Portable.zip` (portable `.exe`)
+- **macOS Apple Silicon (`arm64`)** — `HowieBand-v1.0.0-macOS-AppleSilicon-arm64.zip` (strictly single-arch `arm64`, ad-hoc codesigned)
+- **macOS Intel (`x86_64`)** — `HowieBand-v1.0.0-macOS-Intel-amd64.zip` (strictly single-arch `x86_64`, ad-hoc codesigned)
+- **Windows (`x86_64`)** — `HowieBand-v1.0.0-Windows-amd64-Setup.exe` (installer) & `HowieBand-v1.0.0-Windows-amd64-Portable.zip` (portable `.exe`)
 
 *(No universal macOS binaries — Apple Silicon and Intel are built and packaged completely separately.)*
 
