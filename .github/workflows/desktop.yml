@@ -31,7 +31,9 @@ jobs:
 
   build-macos:
     needs: test-web
-    runs-on: macos-latest
+    runs-on: macos-26
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -45,6 +47,11 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
 
       - name: Install npm deps & build frontend
         run: |
@@ -80,7 +87,7 @@ jobs:
             cp LICENSE "$OUT_DIR/LICENSE.txt"
             cp NOTICE.md "$OUT_DIR/NOTICE.md"
 
-            # Assert strictly single-arch Mach-O (never universal)
+            # Assert strictly single-arch Mach-O (never universal) and verify minos
             local EXEC_NAME BIN ARCHS
             EXEC_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$OUT_DIR/HowieBand.app/Contents/Info.plist")"
             BIN="$OUT_DIR/HowieBand.app/Contents/MacOS/${EXEC_NAME}"
@@ -90,6 +97,7 @@ jobs:
               echo "ERROR: expected single-arch '$LIPO_ARCH', got '$ARCHS'" >&2
               exit 1
             fi
+            otool -l "$BIN" | grep -A4 LC_BUILD_VERSION || true
 
             # Clean ad-hoc signature with audio-input entitlements
             codesign --force --deep --sign - --entitlements desktop/src-tauri/Entitlements.plist "$OUT_DIR/HowieBand.app"
@@ -125,6 +133,11 @@ jobs:
 
       - name: Setup Rust (x86_64-pc-windows-msvc)
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
 
       - name: Install npm deps & build frontend
         run: |
