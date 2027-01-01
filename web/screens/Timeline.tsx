@@ -9,8 +9,9 @@ import { say } from '../device'
 import { grid, LINE } from '../grid'
 import { barSeconds, beatSeconds, carve, clock, edit, gesture, lastTake, loopSeconds, makeStore, pick, play, project, pulled, reach, regionOf, seek, stop, trim, ui, useClock, withRegion, type Project, type Region, type Track } from '../store'
 import { own } from '../lang'
-import { appBox, view } from '../wide'
+import { appBox, middle, view } from '../wide'
 import { EDGE, bandEnd, edgeWay } from '../rules'
+import { isDesktop } from '../studio'
 
 /** `off`: no sound comes from the track (mute, or another track is solo). Then its color is almost grey. */
 export const colorVar = (t: Pick<Track, 'color'> & { frozen?: boolean }, off = false) => ({ '--c': off ? `var(--mute-${t.color})` : t.frozen ? 'var(--frozen)' : `var(--track-${t.color})` }) as CSSProperties
@@ -133,6 +134,7 @@ export const timeline = {
     if (fingers.size === 2) { putBack(); putBack = () => {}; mode = 'pinch'; slides = false; d0 = span(); zoom0 = ui.get().zoom; still2 = true; down2 = performance.now() }
   },
   onWheel(e: React.WheelEvent) {
+    if (isDesktop) return
     if (e.ctrlKey) ui.set({ zoom: Math.min(8, Math.max(.15, ui.get().zoom * Math.exp(-e.deltaY / 200))) })
     else if (e.deltaX && free()) seek(clock.get() + e.deltaX / pps())
   },
@@ -176,14 +178,23 @@ function Clock() {
 
 export function Ruler({ automation, touch = timeline }: { automation?: boolean; touch?: typeof timeline }) {
   const p = project.use(s => ({ tempo: s.tempo, beats: s.beats, note: s.note, cycle: s.cycle, cycleFrom: s.cycleFrom, cycleTo: s.cycleTo, snap: s.snap }))
+  const zoomLevel = ui.use(u => u.zoom)
   const px = usePps(), [a, b] = useWindow(px), ref = useRef<HTMLDivElement>(null), auto = ui.use(u => u.slot === 'automation')
   useSong(ref, px, true)
   const bar = barSeconds(p) * px, beat = beatSeconds(p) * px, step = beat < LINE ? 4 : 1, parts = beat < LINE ? 0 : [8, 4, 2].find(k => beat / k >= 14) ?? 1
   const first = Math.max(0, Math.floor(a / bar)), count = Math.ceil((b - a) / bar) + 1
+  const rulerClick = (e: React.MouseEvent) => {
+    if (!isDesktop || e.button || !free()) return
+    if ((e.target as HTMLElement).closest(':is(button,.grab)')) return
+    const raw = Math.max(0, clock.get() + (e.clientX - middle()) / pps()), g = gridLine()
+    const target = project.get().snap ? Math.max(0, Math.round(raw / g) * g) : raw
+    if (project.get().transport === 'playing') { void stop(); seek(target); play() } else seek(target)
+  }
+  const zoomBy = (factor: number) => ui.set({ zoom: Math.min(8, Math.max(0.15, ui.get().zoom * factor)) })
   return <>
     <Clock />
     {/* Android gives a touch to the nearest element that takes a tap. The empty tap keeps the low part of the ruler from going to the region under it. */}
-    <div className="abs ruler" {...touch} onClick={() => {}}>
+    <div className="abs ruler" {...touch} onClick={rulerClick}>
       <div ref={ref} className="song">
         <button className={p.cycle ? 'band on' : 'band'} aria-label="Cycle" aria-pressed={p.cycle} style={{ left: p.cycleFrom * bar, width: (p.cycleTo - p.cycleFrom) * bar }} onPointerDown={e => e.stopPropagation()} onClick={() => project.set({ cycle: !p.cycle })}>
           {p.cycle && (['cycleFrom', 'cycleTo'] as const).map(k => <span key={k} className="grab" aria-label={k === 'cycleFrom' ? 'Cycle start' : 'Cycle end'} style={k === 'cycleFrom' ? { left: -10 } : { right: -10 }} onPointerDown={e => pullBand(e, k, bar)} />)}
@@ -194,6 +205,11 @@ export function Ruler({ automation, touch = timeline }: { automation?: boolean; 
         </span>)}
       </div>
     </div>
+    {isDesktop && <div className="desk-zoom" role="group" aria-label="Zoom">
+      <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.25)}>−</button>
+      <button type="button" aria-label="Reset zoom" className="desk-zoom-val" onClick={() => ui.set({ zoom: 1 })}>{`${Math.round(zoomLevel * 100)}%`}</button>
+      <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>+</button>
+    </div>}
     <button className="tool" style={{ left: 'calc(100% - 40px)' }} aria-pressed={p.snap} onClick={() => { project.set({ snap: !p.snap }); ui.set({ toast: `Snap to Grid is ${p.snap ? 'Off' : 'On'}` }) }}><span aria-label="Snap to Grid"><Icon name="magnet" size={19} />{!p.snap && <i className="slash" />}</span></button>
     {automation && <button className="tool" style={{ left: 47, width: 44, justifyContent: 'flex-end', paddingRight: 4 }} aria-pressed={auto || undefined} onClick={() => ui.set({ slot: auto ? null : 'automation' })}><span aria-label="Automation" className={auto ? 'lit' : ''}><Icon name="auto" size={16} /></span></button>}
   </>
@@ -356,7 +372,7 @@ export function dragRegion(e: ReactPointer, id: string, edge: Edge, rowAt?: (y: 
     frame = requestAnimationFrame(roll)
   }
   off = drag(e, {
-    axis: rowAt ? undefined : 'x', start: () => { gesture.start(); if (edge === 'loop') pulled.id = id; moving.set({ id, edge }); frame = requestAnimationFrame(roll) },
+    axis: rowAt ? undefined : 'x', start: () => { if (!picked().includes(id)) { project.set({ selectedTrack: home.id, selectedRegion: id }); ui.set({ also: [] }) } gesture.start(); if (edge === 'loop') pulled.id = id; moving.set({ id, edge }); frame = requestAnimationFrame(roll) },
     move: (_, __, m) => { x = m.clientX; y = m.clientY; place() },
     end: () => {
       cancelAnimationFrame(frame)

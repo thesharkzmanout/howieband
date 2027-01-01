@@ -48,23 +48,30 @@ pub struct PickFilesResult {
     pub cancelled: Option<bool>,
 }
 
-/// Safely resolve a relative path inside `project_dir/<sub_dir>` preventing path traversal.
-pub fn resolve_project_file(project_dir: &Path, sub_dir: &str, rel: &str) -> Option<PathBuf> {
-    let rel_path = Path::new(rel);
-    if rel_path.is_absolute() {
+/// Safely resolve a relative or absolute path inside `project_dir/<sub_dir>`, preventing path traversal.
+/// `studio-core` returns absolute paths for `export.render`, `project.pack`, and `file.write`,
+/// while `decode_import_file` passes relative paths such as `"import/<uuid>.mp3"`.
+pub fn resolve_project_file(project_dir: &Path, sub_dir: &str, raw_path: &str) -> Option<PathBuf> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
         return None;
     }
-    for comp in rel_path.components() {
-        if matches!(comp, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
-            return None;
+    let path = Path::new(trimmed);
+    let candidate = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        for comp in path.components() {
+            if matches!(comp, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
+                return None;
+            }
         }
-    }
+        project_dir.join(path)
+    };
     let base = if sub_dir.is_empty() {
         project_dir.to_path_buf()
     } else {
         project_dir.join(sub_dir)
     };
-    let candidate = project_dir.join(rel_path);
     let canon_base = fs::canonicalize(&base).ok()?;
     let canon_file = fs::canonicalize(&candidate).ok()?;
     if canon_file.starts_with(&canon_base) && canon_file.is_file() {
@@ -419,19 +426,45 @@ pub fn share_export(project_dir: &Path, rel_path: &str, m4a: bool) -> Result<Opt
         .and_then(|n| n.to_str())
         .unwrap_or("HowieBand-Export.wav")
         .to_string();
+    let ext = export_src
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
 
     let mut dlg = rfd::FileDialog::new()
         .set_title("Export from HowieBand")
         .set_file_name(&default_name);
+    if !ext.is_empty() {
+        let label = match ext.as_str() {
+            "wav" => "WAV Audio",
+            "mp3" => "MP3 Audio",
+            "m4a" => "M4A Audio",
+            "flac" => "FLAC Audio",
+            "ogg" => "OGG Vorbis Audio",
+            "mid" | "midi" => "MIDI File",
+            "labband" => "HowieBand Project",
+            _ => "Exported File",
+        };
+        dlg = dlg.add_filter(label, &[ext.as_str()]).add_filter("All Files", &["*"]);
+    }
     if let Some(dir) = dirs::download_dir().or_else(dirs::audio_dir).or_else(dirs::home_dir) {
         dlg = dlg.set_directory(dir);
     }
 
     let chosen = dlg.save_file();
-    let copy_res = match &chosen {
-        Some(dst) => fs::copy(&export_src, dst)
-            .map(|_| Some(dst.clone()))
-            .map_err(|_| "disk_error".to_string()),
+    let copy_res = match chosen {
+        Some(mut dst) => {
+            if dst.extension().is_none() && !ext.is_empty() {
+                dst.set_extension(&ext);
+            }
+            if let Some(parent) = dst.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            fs::copy(&export_src, &dst)
+                .map(|_| Some(dst))
+                .map_err(|_| "disk_error".to_string())
+        }
         None => Ok(None),
     };
 

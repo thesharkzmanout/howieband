@@ -9,6 +9,7 @@ import { openReport } from '../report'
 import './ui.css'
 import { t } from '../lang'
 import { useTurned, useWide, view } from '../wide'
+import { isDesktop } from '../studio'
 export { Icon, Solid, type IconName } from './icons'
 
 export function TopBar({ tabs, tab, onTab, onExit, onSave }: { tabs: { id: string; label: string; icon: IconName }[]; tab: string; onTab: (id: string) => void; onExit: () => void; onSave: () => void }) {
@@ -98,27 +99,34 @@ export function Stepper({ value, min, max, label, onChange }: { value: number; m
 /** value is 0..1. A tap on the line does nothing (`tap`: the thumb goes there). A drag starts after 8 px; then the thumb is under the finger and grows. One drag is one undo step.
  *  `start`: a double tap anywhere on the line goes back to this value. The master volume of the reference does it only on the thumb; people asked for the whole line. */
 export function Slider({ label, value, onChange, style, tip, showTip, tap, start, className = '' }: { label: string; tap?: boolean; start?: number; value: number; onChange: (v: number) => void; style?: CSSProperties; tip?: string; showTip?: boolean; className?: string }) {
-  const [held, setHeld] = useState(false), twice = useTwice()
+  const [held, setHeld] = useState(false), [over, setOver] = useState(false), twice = useTwice()
   const to = (node: HTMLElement, x: number) => { const box = node.getBoundingClientRect(); onChange(Math.min(1, Math.max(0, (x - box.left) / box.width))) }
   const down = (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation()
-    const node = e.currentTarget
+    if (isDesktop && e.altKey && start !== undefined) { gesture.start(); onChange(start); gesture.end(); return }
+    const node = e.currentTarget, fromVal = value, fromX = e.clientX
     twice.down(e)
     drag(e, {
-      axis: 'x', start: () => { gesture.start(); setHeld(true) },
-      move: (_, __, m) => to(node, m.clientX),
+      axis: 'x', slop: isDesktop ? 3 : undefined, start: () => { gesture.start(); setHeld(true) },
+      move: (_, __, m) => {
+        if (isDesktop && m.shiftKey) {
+          const box = node.getBoundingClientRect()
+          onChange(Math.min(1, Math.max(0, fromVal + (m.clientX - fromX) / Math.max(80, box.width * 4))))
+        } else to(node, m.clientX)
+      },
       end: () => { gesture.end(); setHeld(false) },
     })
   }
-  return <div className={`slider ${held ? 'held' : ''} ${className}`} role="slider" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuetext={tip} style={style} onPointerDown={down} onClick={e => {
+  return <div className={`slider ${held ? 'held' : ''} ${className}`} role="slider" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuetext={tip} style={style} onPointerDown={down} onPointerEnter={isDesktop ? () => setOver(true) : undefined} onPointerLeave={isDesktop ? () => setOver(false) : undefined} onClick={e => {
     if (tap) e.stopPropagation()
+    if (isDesktop && e.altKey && start !== undefined) return
     if (twice.tap(e) && start !== undefined) {
       if (tap) gesture.join() // the first tap made a step already
       onChange(start)
       gesture.end()
     } else if (tap) to(e.currentTarget, e.clientX)
   }}>
-    {tip && (held || showTip) && <span className="tip" style={{ left: `${value * 100}%` }}>{tip}</span>}
+    {tip && (held || showTip || (isDesktop && over)) && <span className="tip" style={{ left: `${value * 100}%` }}>{tip}</span>}
     <i style={{ width: `${value * 100}%` }} /><b style={{ left: `${value * 100}%` }} />
   </div>
 }
@@ -127,16 +135,31 @@ export function Slider({ label, value, onChange, style, tip, showTip, tap, start
 /** `way`: a slower dial. That many px are the full way, the first 10 px do nothing, and then the value goes on from its place without a jump. */
 /** `arc`: a line of this color goes from the middle to the value. `dots`: seven dots above the dial, and the hand has this color. `onHold`: a still finger for 400 ms, then it turns the dial no more. */
 export function Knob({ label, value, start = .5, size = 24, ticks = 0, arc, dots, tip, showTip, way, onChange, onHold }: { label: string; value: number; start?: number; size?: number; ticks?: number; arc?: string; dots?: string; tip?: string; showTip?: boolean; way?: number; onChange: (v: number) => void; onHold?: () => void }) {
-  const [held, setHeld] = useState(false), twice = useTwice()
+  const [held, setHeld] = useState(false), [over, setOver] = useState(false), twice = useTwice()
+  const svgRef = useRef<SVGSVGElement>(null), latest = useRef({ value, onChange })
+  latest.current = { value, onChange }
+  useEffect(() => {
+    if (!isDesktop || !svgRef.current) return
+    const node = svgRef.current
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault(); e.stopPropagation()
+      const step = e.shiftKey ? 0.005 : 0.025, dir = e.deltaY < 0 ? 1 : -1
+      const { value: cur, onChange: emit } = latest.current
+      emit(Math.min(1, Math.max(0, cur + dir * step)))
+    }
+    node.addEventListener('wheel', onWheel, { passive: false })
+    return () => node.removeEventListener('wheel', onWheel)
+  }, [])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     e.stopPropagation()
+    if (isDesktop && e.altKey) { gesture.start(); onChange(start); gesture.end(); return }
     const from = value, y = e.clientY, id = e.pointerId
     let lost = 0
     twice.down(e)
     if (onHold) hold(e, () => { letGo(id); onHold() })
     drag(e, {
-      axis: 'y', slop: way && 10, start: m => { if (way) lost = m.clientY - y; gesture.start(); setHeld(true) },
-      move: (_, dy) => onChange(Math.min(1, Math.max(0, from - (dy - lost) / (way ?? 100)))),
+      axis: 'y', slop: way ? 10 : isDesktop ? 3 : undefined, start: m => { if (way) lost = m.clientY - y; gesture.start(); setHeld(true) },
+      move: (_, dy, m) => onChange(Math.min(1, Math.max(0, from - (dy - lost) / ((way ?? 100) * (isDesktop && m.shiftKey ? 4 : 1))))),
       end: () => { gesture.end(); setHeld(false) },
     })
   }
@@ -144,8 +167,8 @@ export function Knob({ label, value, start = .5, size = 24, ticks = 0, arc, dots
   const at = (v: number, d: number) => { const a = (v * 270 - 135) * Math.PI / 180; return [50 + Math.sin(a) * d, 50 - Math.cos(a) * d] }
   const [x, y] = at(value, dots ? 21 : r - 6)
   return <span className="knobbox">
-    {tip && (held || showTip) && <span className="tip light">{tip}</span>}
-    <svg className="knob" role="slider" aria-label={label} aria-valuenow={Math.round(value * 100)} width={size} height={size} viewBox="0 0 100 100" onPointerDown={down} onClick={e => { if (twice.tap(e)) onChange(start) }}>
+    {tip && (held || showTip || (isDesktop && over)) && <span className="tip light">{tip}</span>}
+    <svg ref={svgRef} className="knob" role="slider" aria-label={label} aria-valuenow={Math.round(value * 100)} width={size} height={size} viewBox="0 0 100 100" onPointerDown={down} onPointerEnter={isDesktop ? () => setOver(true) : undefined} onPointerLeave={isDesktop ? () => setOver(false) : undefined} onClick={e => { if (isDesktop && e.altKey) return; if (twice.tap(e)) onChange(start) }}>
       {Array.from({ length: ticks }, (_, i) => { const v = i / (ticks - 1); const [a, b] = at(v, 43); const [c, d] = at(v, 50); return <line key={i} x1={a} y1={b} x2={c} y2={d} strokeWidth="2" stroke={v <= value ? 'var(--text)' : 'var(--tick)'} /> })}
       {arc && Math.abs(value - .5) > .004 && <path d={`M50 4A46 46 0 0 ${value > .5 ? 1 : 0} ${at(value, 46).join(' ')}`} fill="none" stroke={arc} strokeWidth="5" strokeLinecap="round" />}
       {dots && Array.from({ length: 7 }, (_, i) => { const a = (i - 3) * Math.PI / 6; return <circle key={i} cx={50 + Math.sin(a) * 47} cy={50 - Math.cos(a) * 47} r="3" fill="var(--text)" /> })}

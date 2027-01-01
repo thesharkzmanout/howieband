@@ -304,9 +304,23 @@ mod tests {
             assert!(out.iter().all(|s| s.is_finite()), "non-finite audio at {rate}Hz");
         }
 
-        // Verify path traversal safety
-        assert!(media::resolve_project_file(&dir, "", "../etc/passwd").is_none());
+        // Verify path traversal safety AND absolute export paths returned by studio-core
+        let wr_val: serde_json::Value = serde_json::from_str(&wr).unwrap();
+        let abs_written = wr_val["result"]["path"].as_str().expect("file.write path");
+        assert!(media::resolve_project_file(&dir, "", abs_written).is_some(), "absolute project path must resolve: {abs_written}");
         assert!(media::resolve_project_file(&dir, "files", "files/hello.txt").is_some());
+        assert!(media::resolve_project_file(&dir, "", "../etc/passwd").is_none());
+        let outside = std::env::temp_dir().join(format!("howieband-outside-{}.txt", uuid::Uuid::new_v4()));
+        std::fs::write(&outside, "nope").unwrap();
+        assert!(media::resolve_project_file(&dir, "", &outside.to_string_lossy()).is_none(), "absolute path outside project_dir must be rejected");
+        let _ = std::fs::remove_file(&outside);
+
+        // Verify project.pack absolute path resolves cleanly for share_export
+        let pk = backend.command(r#"{"cmd":"project.pack","name":"My Song","text":"{}","clips":[]}"#.into());
+        assert!(audio::parse_reply_ok(&pk), "project.pack failed: {pk}");
+        let pk_val: serde_json::Value = serde_json::from_str(&pk).unwrap();
+        let packed_path = pk_val["result"]["path"].as_str().expect("project.pack path");
+        assert!(media::resolve_project_file(&dir, "", packed_path).is_some(), "packed project path must resolve: {packed_path}");
 
         backend.shutdown();
         let _ = std::fs::remove_dir_all(&dir);

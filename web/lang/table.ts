@@ -1728,4 +1728,8 @@ Crown | Corona | Coroa
 Eyes | Ojos | Olhos
 Arrow | Flecha | Seta
 # Packs | # packs | # packs
+Zoom | = | =
+Zoom in | Acercar | Aproximar
+Zoom out | Alejar | Afastar
+Reset zoom | Restablecer zoom | Redefinir zoom
 `

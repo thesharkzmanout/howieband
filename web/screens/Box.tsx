@@ -8,6 +8,7 @@ import { appBox, middle } from '../wide'
 import { laneHeight, rowSize } from './Arrange'
 import { openPanel } from './Panel'
 import { pps, release, rest, timeline } from './Timeline'
+import { isDesktop } from '../studio'
 
 const SIDE = 56, EDGE = 28
 /** At the edge of the screen the song moves by itself, this many px in a second. */
@@ -71,5 +72,6 @@ export const boxed = { ...timeline, onPointerDown(e: ReactPointer) {
   timeline.onPointerDown(e)
   const u = ui.get(), { clientX, clientY, pointerId } = e
   if (e.button || !e.isPrimary || u.screen !== 'studio' || u.mixer || u.slot === 'automation' || openPanel(u) || (e.target as Element).closest(':is(button, [role=button], .region, .names, .mixlayer, .tk-bar, .tk-bin)')) return
+  if (isDesktop && e.shiftKey) return pull(clientX, clientY, pointerId)
   hold({ clientX, clientY, pointerId }, () => pull(clientX, clientY, pointerId), true)
 } }

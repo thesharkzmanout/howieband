@@ -97,7 +97,7 @@ export async function during<T>(answer: Promise<T>): Promise<T> {
 }
 /** What the page says when the person is back from the share sheet and the file is in Downloads (the event `saved`, only Android). While it stands here, the sheet is open. */
 export let words = ''
-export const shareOut = (file: { path: string; m4a?: boolean }, say = 'File saved to Downloads') => { words = say; return plugin.share(file).catch(e => { words = ''; throw e }) }
+export const shareOut = (file: { path: string; m4a?: boolean }, say = isDesktop ? 'Audio saved' : 'File saved to Downloads') => { words = say; return plugin.share(file).catch(e => { words = ''; throw e }) }
 export const back = () => { const said = words; words = ''; return said }
 export async function run<T = unknown>(cmd: string, args: object = {}) {
   const { reply } = await during(plugin.command({ json: JSON.stringify({ cmd, ...args }) }))

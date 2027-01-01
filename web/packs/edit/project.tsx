@@ -11,7 +11,7 @@ import { PickCover } from '../../screens/Crop'
 import { channelName, chooseChannel, chooseInput, device, inputs, say } from '../../device'
 import { showInputs } from '../../native'
 import { edit, emptyProject, freshId, loopSeconds, nextColor, project, songEnd, stop, takeTempo, track, ui } from '../../store'
-import { isPhone } from '../../studio'
+import { isDesktop, isPhone } from '../../studio'
 import { add, forget, importFile, tempoOfBeat } from '../move/bring'
 import { Ic, tx } from '../tools/parts'
 import { Range, T, at, pc } from './common'
@@ -95,9 +95,13 @@ export function Save({ close }: SlotProps) {
   if (page === 'form') return <Form start={+at0} close={shut} />
   // A project that is in the Library already gets a new version at once.
   const again = () => { const p = project.get(); if (!p.file) return ui.set({ panel: 'form' }); shut(); if (canSave()) save(p.name ?? 'Untitled'); else ui.set({ toast: 'No changes to save' }) }
-  const rows: [string, ReactNode, () => void][] = [['Save', <Icon name="save" size={20} />, again], ['Record Video', <Icon name="target" size={20} />, () => ui.set({ slot: 'videoMix', panel: 'song' })],
-    ['Export Project', <Ic n="download" s={20} />, () => { shut(); void sendProject() }]]
-  return <Fade onClose={shut}><div className="ask" role="dialog" aria-label="Project Actions" style={{ height: 251, padding: 0, borderRadius: 8 }}>
+  const rows: [string, ReactNode, () => void][] = [
+    ['Save', <Icon name="save" size={20} />, again],
+    ...(isDesktop ? [['Export', <Ic n="download" s={20} />, () => { ui.set({ slot: 'exportAs', target: null, panel: null }) }] as [string, ReactNode, () => void]] : []),
+    ...(!isDesktop ? [['Record Video', <Icon name="target" size={20} />, () => ui.set({ slot: 'videoMix', panel: 'song' })] as [string, ReactNode, () => void]] : []),
+    ['Export Project', <Ic n="download" s={20} />, () => { shut(); void sendProject() }],
+  ]
+  return <Fade onClose={shut}><div className="ask" role="dialog" aria-label="Project Actions" style={{ height: 61 + rows.length * 63.5, padding: 0, borderRadius: 8 }}>
     <T x={16} y={18} size={20} line={25} weight={450}>Project Actions</T>
     {rows.map(([label, icon, run], k) => <button key={label} style={at(0, 61 + k * 63.5, { right: 0, height: 63.5, borderTop: '1px solid var(--line-strong)', justifyContent: 'flex-start', paddingLeft: 48, fontSize: 16, fontWeight: 450 })} onClick={run}>
       <span style={at(16, 21, { color: 'var(--muted)', display: 'flex' })}>{icon}</span><span className="t">{label}</span></button>)}
@@ -186,12 +190,12 @@ export function BeatTempo({ close }: SlotProps) {
 
 /** "Export" of a track: the types with the size of each file. BandLab has one row for each type in the menu: a planned difference (the owner's yes, Dec 30 2026). */
 export function ExportAs({ close }: SlotProps) {
-  const target = ui.use(u => u.target), p = project.get(), t = p.tracks.find(t => t.id === target), long = songEnd(p)
-  if (!t) return null
+  const target = ui.use(u => u.target), p = project.get(), t = target ? p.tracks.find(t => t.id === target) : undefined, long = songEnd(p)
+  if (target && !t) return null
   // The file is as long as the song. The regions of a track do not lie over each other.
-  const full = Math.min(1, t.regions.reduce((n, r) => n + Math.min(loopSeconds(p, r), long - r.start), 0) / (long || 1))
-  const rows = exportTypes(long, full).map(({ format, size }) => ({ key: format.toUpperCase(), size, run: () => ui.set({ slot: 'exportAudio', target, panel: format }) }))
-  if (['drums', 'instrument', 'sampler'].includes(t.kind)) rows.push({ key: 'MIDI', size: sizeText(midiFile(t).length), run: () => { close(); exportMidi(t).catch(() => ui.set({ toast: 'Export failed' })) } })
+  const full = t ? Math.min(1, t.regions.reduce((n, r) => n + Math.min(loopSeconds(p, r), long - r.start), 0) / (long || 1)) : 1
+  const rows = exportTypes(long, full).map(({ format, size }) => ({ key: format.toUpperCase(), size, run: () => ui.set({ slot: 'exportAudio', target: t?.id ?? null, panel: format }) }))
+  if (t && ['drums', 'instrument', 'sampler'].includes(t.kind)) rows.push({ key: 'MIDI', size: sizeText(midiFile(t).length), run: () => { close(); exportMidi(t).catch(() => ui.set({ toast: 'Export failed' })) } })
   return <Choices title="Export" rows={rows.map(r => ({ ...r, name: r.key }))} choose={key => rows.find(r => r.key === key)!.run()} close={close} />
 }
 

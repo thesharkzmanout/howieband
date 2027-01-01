@@ -38,10 +38,11 @@ function Fader({ t, showTip }: { t: Track; showTip: boolean }) {
 }
 
 export const Card = memo(function Card({ t, n, sel, off, tip }: { t: Track; n: number; sel: boolean; off: boolean; tip?: 'vol' | 'pan' | null }) {
-  return <div className={['tcard', off && 'off', t.collapsed && 'collapsed', sel && 'sel'].filter(Boolean).join(' ')} style={colorVar(t, off)} onClick={() => project.set({ selectedTrack: t.id })} onContextMenu={e => { e.preventDefault(); project.set({ selectedTrack: t.id }); openMenu(t.id, { left: Math.min(e.clientX, window.innerWidth - 170), top: Math.min(e.clientY, window.innerHeight - 280) }) }}>
+  const rightClick = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); project.set({ selectedTrack: t.id }); openMenu(t.id, { left: Math.min(e.clientX, window.innerWidth - 170), top: Math.min(e.clientY, window.innerHeight - 280) }) }
+  return <div className={['tcard', off && 'off', t.collapsed && 'collapsed', sel && 'sel'].filter(Boolean).join(' ')} style={colorVar(t, off)} onClick={() => project.set({ selectedTrack: t.id })} onContextMenu={rightClick}>
     <div className="body">
       <span className="num t" style={{ display: 'flex', justifyContent: 'center', top: t.collapsed ? -1 : -1, height: t.collapsed ? 26 : 48, paddingTop: t.collapsed ? 3 : 9, width: 39, left: -8 }}>{n}</span>
-      <div className="head" style={{ top: t.collapsed ? 6 : 8 }}><span className="t">{own(t.name)}</span>
+      <div className="head" style={{ top: t.collapsed ? 6 : 8 }}><span className="t" onDoubleClick={e => { e.stopPropagation(); ui.set({ rename: t.id }) }}>{own(t.name)}</span>
       <button className={t.fx ? 'chip custom' : 'chip'} onClick={() => { project.set({ selectedTrack: t.id }); ui.set({ slot: 'fx' }) }}>
         <i>{t.fx ? 'FX\u00a0' : '+FX'}</i>{t.fx && <span className="t">{t.fx}</span>}</button></div>
       <span className="chip abs" style={{ left: 'calc(100% - 114px)', width: 65, top: 7 }}><b className={t.muted ? 'on' : ''} /><b className={t.solo ? 'on' : ''} /></span>
@@ -54,7 +55,7 @@ export const Card = memo(function Card({ t, n, sel, off, tip }: { t: Track; n: n
         <span className="t lr" style={{ left: 'calc(100% - 47px)' }}>L</span><span className="t lr" style={{ left: 'calc(100% - 17px)' }}>R</span>
       </>}
     </div>
-    <button className="side" {...trackPress(t)}><TrackIcon t={t} />{t.fx && <span className="fxmark">FX</span>}{!t.collapsed && moves(t) && <span className="automark"><Icon name="auto" size={16} /></span>}</button>
+    <button className="side" {...trackPress(t)} onContextMenu={rightClick}><TrackIcon t={t} />{t.fx && <span className="fxmark">FX</span>}{!t.collapsed && moves(t) && <span className="automark"><Icon name="auto" size={16} /></span>}</button>
   </div>
 })
 

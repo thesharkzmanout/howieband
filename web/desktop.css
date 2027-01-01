@@ -48,36 +48,96 @@
   }
 }
 
-/* Keyboard focus rings and crisp mouse hover/press states (Modern Web Guidance natural-interactions). */
+/* Keyboard focus rings and desktop pointer cursors. */
 :where(.desktop button, .desktop [role="button"], .desktop input, .desktop textarea):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
-.desktop button:not(:disabled):hover {
-  filter: brightness(1.08);
+.desktop button:not(:disabled),
+.desktop [role="tab"],
+.desktop [role="menuitem"],
+.desktop .row {
+  cursor: pointer;
 }
 
-.desktop .menu button:hover,
-.desktop .row:hover {
-  background: color-mix(in srgb, var(--brand) 12%, transparent);
-  border-radius: 8px;
+.desktop .slider {
+  cursor: ew-resize;
 }
 
-.desktop .create .tile:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, .28), inset 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent);
+.desktop .knob {
+  cursor: ns-resize;
 }
 
-.desktop .create .tile.main:hover {
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--brand) 25%, rgba(0, 0, 0, .35));
+.desktop .ruler {
+  cursor: pointer;
+}
+
+.desktop .ruler .grab,
+.desktop .handle,
+.desktop .loopgrip {
+  cursor: ew-resize;
+}
+
+.desktop .region,
+.desktop .bx-note {
+  cursor: grab;
+}
+
+.desktop .region:active,
+.desktop .bx-note:active {
+  cursor: grabbing;
+}
+
+.desktop .bx-midi .grid {
+  cursor: crosshair;
+}
+
+/* Crisp desktop hover/press states (Modern Web Guidance natural-interactions & toolbar). */
+@media (hover: hover) {
+  .desktop button:not(:disabled):hover {
+    filter: brightness(1.09);
+  }
+
+  .desktop .topbar > button:not(:disabled):hover,
+  .desktop .transport button:not(:disabled):hover .circle,
+  .desktop .chipsbar button:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: 12px;
+  }
+
+  .desktop .ed-bar button:not(:disabled):hover,
+  .desktop .bx-tools button:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+    border-radius: 8px;
+  }
+
+  .desktop .menu button:hover,
+  .desktop .ed-pop button:hover,
+  .desktop .row:hover {
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
+    border-radius: 8px;
+  }
+
+  .desktop .tcard .side:hover {
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+  }
+
+  .desktop .create .tile:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .28), inset 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent);
+  }
+
+  .desktop .create .tile.main:hover {
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--brand) 25%, rgba(0, 0, 0, .35));
+  }
+
+  .desktop .create button:hover > .tool62 {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .3), inset 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent);
+  }
 }
 
 .desktop .create .tool62 {
   transition: transform .15s ease-out, box-shadow .15s ease-out;
-}
-
-.desktop .create button:hover > .tool62 {
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .3), inset 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -116,6 +176,75 @@
 
 .desktop .settings .card {
   border: 1px solid var(--line);
+}
+
+/* Desktop-proportioned bottom sheets & region panels on wide monitors (no full-screen 1600px stretching). */
+.desktop .sheet {
+  width: min(100%, 640px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .55);
+}
+
+.desktop .ed-panel {
+  width: min(100%, 680px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, .5);
+}
+
+.desktop .menu,
+.desktop .ed-pop {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+}
+
+.desktop .ask,
+.desktop .dialog {
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .6);
+}
+
+/* Compact desktop zoom controls tucked beside the Snap magnet on the ruler. */
+.desk-zoom {
+  position: absolute;
+  top: 2px;
+  right: 44px;
+  height: 20px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.desk-zoom button {
+  height: 20px;
+  min-width: 22px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text);
+  background: transparent;
+}
+
+.desk-zoom .desk-zoom-val {
+  min-width: 38px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
 }
 
 /* HowieBand brand badge on Create header. */
@@ -159,49 +288,14 @@
   display: none;
 }
 
-/* Studio top bar, timeline, and desktop cursors. */
+/* Studio top bar & desktop brand + subtle shortcut button. */
 .desktop .topbar {
   border-bottom: 1px solid var(--line);
 }
 
-.desktop .ruler {
-  cursor: ew-resize;
-}
-
-.desktop .region {
-  cursor: grab;
-}
-
-.desktop .region:active {
-  cursor: grabbing;
-}
-
-.desktop .handle,
-.desktop .loopgrip {
-  cursor: ew-resize;
-}
-
-/* Crisp elevated sheets, menus, and dialogs on wide monitors. */
-.desktop .sheet {
-  border: 1px solid var(--line-strong);
-  border-bottom: 0;
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, .55);
-}
-
-.desktop .menu {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
-}
-
-.desktop .ask,
-.desktop .dialog {
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, .6);
-}
-
-/* Desktop shortcut strip in the Studio top bar (subtle, non-intrusive). */
 .howie-top-badge {
   position: absolute;
-  left: 64px;
+  left: 60px;
   top: 14px;
   z-index: 6;
   display: none;
@@ -227,9 +321,105 @@
   letter-spacing: -0.01em;
 }
 
-.howie-top-badge small {
-  font-size: 11px;
+.howie-top-badge .desk-help-btn {
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
   color: var(--muted);
-  font-weight: 500;
-  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.howie-top-badge .desk-help-btn:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+/* Native hint popover tooltips (progressively enhanced where CSS Anchor Positioning is supported). */
+@supports (position-area: block-end) {
+  .desk-tip[popover="hint"] {
+    inset: auto;
+    margin: 6px 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+    position-area: block-end;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* Desktop keyboard shortcuts cheatsheet modal. */
+dialog.desk-keys {
+  width: min(92vw, 440px);
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .7);
+}
+
+dialog.desk-keys::backdrop {
+  background: rgba(0, 0, 0, .62);
+}
+
+dialog.desk-keys .desk-keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+dialog.desk-keys h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+dialog.desk-keys .desk-keys-head button {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  font-size: 20px;
+  color: var(--muted);
+}
+
+dialog.desk-keys dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 14px 18px 18px;
+  align-items: center;
+}
+
+dialog.desk-keys dt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--line-strong);
+  color: var(--brand);
+  justify-self: start;
+}
+
+dialog.desk-keys dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
 }

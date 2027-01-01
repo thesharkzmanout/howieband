@@ -1,5 +1,5 @@
 // The note editor. A tap adds or deletes a note, a drag moves it, its end changes the length. A hold opens the tools; a drag after the hold opens a box that chooses all notes it touches.
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon, Slider, type IconName } from '../../ui'
 import { drag, fling, hold, letGo, SLOP, useBack } from '../../feel'
@@ -10,6 +10,7 @@ import { edgeWay } from '../../rules'
 import { NAMES, noteName } from './song'
 import { t as say } from '../../lang'
 import { useTurned, useWide } from '../../wide'
+import { isDesktop } from '../../studio'
 
 const ROW = 32, SIDE = 34, TOP = 164
 /** While the box is at an edge, the notes scroll this many px in a second. */
@@ -222,6 +223,7 @@ export function NoteEditor({ t, low, high, names = m => m % 12 ? NAMES[m % 12] :
     window.addEventListener('pointermove', track); window.addEventListener('pointerup', gone); window.addEventListener('pointercancel', gone)
     if (f.size > 1) { letDrag.current(); return grip() }
     const hit = at.x < SIDE ? undefined : under(at, true)
+    if (isDesktop && e.shiftKey && !hit && at.x >= SIDE) return choose(e, undefined)
     hold(e, () => { if (at.x >= SIDE && f.size < 2) choose(e, hit) }, true)
     if (!hit) return pan(e)
     const end = (hit.r.start / beat + hit.n.t + hit.n.d) * v.wide - v.x + SIDE, size = at.x > end - Math.max(0, Math.min(END, hit.n.d * v.wide - END)), from = new Set(sel.has(hit.n) ? sel : [hit.n]), first = new Map([...from].map(n => [n, n]))
@@ -271,13 +273,84 @@ export function NoteEditor({ t, low, high, names = m => m % 12 ? NAMES[m % 12] :
   }
   const quantize = (g: number) => { gesture.start(); setSel(settle(change(sel, (n, r) => { const o = r.start / beat; return { ...n, t: Math.max(0, Math.round((n.t + o) / g) * g - o) } }))); gesture.end() }
   const [grid, setGrid] = useState(0)
+
+  // Desktop mouse wheel (vertical pitch scroll, Shift/deltaX horizontal scroll, Ctrl/Cmd zoom) + keyboard editing
+  const desk = useRef({ paint, setWide, sel, notes, picked, duplicate, add, change, settle, reset, hear, step, low, high, beat })
+  desk.current = { paint, setWide, sel, notes, picked, duplicate, add, change, settle, reset, hear, step, low, high, beat }
+  useEffect(() => {
+    if (!isDesktop || !root.current) return
+    const node = root.current
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault(); e.stopPropagation()
+      const v = view.current, b = node.getBoundingClientRect()
+      if (e.ctrlKey || e.metaKey) {
+        const mx = Math.max(0, e.clientX - b.left - SIDE), at = (v.x + mx) / v.wide
+        v.wide = Math.max(NOTE_WIDE[0], Math.min(NOTE_WIDE[2], v.wide * Math.exp(-e.deltaY * 0.004)))
+        v.x = Math.max(0, at * v.wide - mx)
+        flushSync(() => { desk.current.setWide(v.wide); desk.current.paint() })
+        return
+      }
+      if (e.shiftKey) { v.x += (e.deltaY || e.deltaX) } else { v.x += e.deltaX; v.y += e.deltaY }
+      desk.current.paint()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
+      const d = desk.current, k = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey
+      if (mod && k === 'a') { e.preventDefault(); setBox(null); setSel(new Set(d.notes.map(h => h.n))); return }
+      if (mod && (k === 'c' || k === 'x') && d.sel.size) {
+        e.preventDefault()
+        const { own, from } = d.picked()
+        kept.set({ copied: own.map(n => ({ ...n, t: n.t - from })) })
+        if (k === 'x') { d.change(d.sel, () => null); d.reset() } else setBox(null)
+        return
+      }
+      if (mod && k === 'v' && kept.get().copied) {
+        e.preventDefault()
+        const c = kept.get().copied!, at = clock.get() / d.beat
+        setBox(null); setSel(d.add(c.map(n => ({ ...n, t: n.t + at }))))
+        return
+      }
+      if (mod && k === 'd' && d.sel.size) { e.preventDefault(); d.duplicate(); return }
+      if ((k === 'delete' || k === 'backspace') && d.sel.size) { e.preventDefault(); d.change(d.sel, () => null); d.reset(); return }
+      if ((k === 'arrowup' || k === 'arrowdown') && d.sel.size) {
+        e.preventDefault()
+        const dm = (k === 'arrowup' ? 1 : -1) * (e.shiftKey ? 12 : 1)
+        const next = d.change(d.sel, n => ({ ...n, m: Math.max(d.low, Math.min(d.high, n.m + dm)) }))
+        setSel(next)
+        const first = [...next][0]; if (first) d.hear(first.m, first.v)
+        return
+      }
+      if ((k === 'arrowleft' || k === 'arrowright') && d.sel.size) {
+        e.preventDefault()
+        const dt = (k === 'arrowright' ? 1 : -1) * d.step
+        setSel(d.settle(d.change(d.sel, n => ({ ...n, t: Math.max(0, n.t + dt) }))))
+      }
+    }
+    node.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('keydown', onKey)
+    return () => { node.removeEventListener('wheel', onWheel); window.removeEventListener('keydown', onKey) }
+  }, [])
+  const onRightClick = (e: React.MouseEvent) => {
+    if (!isDesktop) return
+    e.preventDefault(); e.stopPropagation()
+    const at = spot(e)
+    if (at.x < SIDE) return
+    const hit = under(at, true)
+    if (hit) {
+      if (!sel.has(hit.n)) setSel(new Set([hit.n]))
+      setTool(null); setBox({ x: at.x, y: at.y, on: 'note' })
+    } else {
+      setTool(null); setBox({ x: at.x, y: at.y, on: 'grid' })
+    }
+  }
   return <>
     <div className="bx-mruler" style={{ top: 141 }} onClick={() => project.set({ cycle: !p.cycle })}><div ref={ruler}>
       <i className={p.cycle ? 'band on' : 'band'} style={{ left: p.cycleFrom * bar * scale, width: (p.cycleTo - p.cycleFrom) * bar * scale }} />
       {t.regions.filter(r => r.notes && r.start < right && r.start + r.dur > left).map(r => <i key={r.id} className="part" style={{ left: r.start * scale, width: r.dur * scale }} />)}
       {Array.from({ length: Math.ceil((right - left) / beat) + 1 }, (_, i) => firstBeat + i).filter(b => wide > 50 || b % p.beats === 0).map(b => <small key={b} style={{ left: b * wide + 3 }}>{`${Math.floor(b / p.beats) + 1}${b % p.beats ? `.${b % p.beats + 1}` : ''}`}</small>)}
     </div><div ref={ticks} style={{ width: `calc(100% + ${wide}px)`, background: Array.from({ length: 1 / step - 1 }, (_, i) => `linear-gradient(90deg, rgba(0,0,0,.45) 1px, transparent 1px) ${(i + 1) * step * wide}px 0 / ${wide}px 100%`).join() }} /></div>
-    <div ref={root} className="bx-midi" aria-label="Notes" style={{ top: TOP, bottom: onSide ? tool ? 48 : 0 : tool ? 95 : 8 }} onPointerDown={down} onClick={tap}>
+    <div ref={root} className="bx-midi" aria-label="Notes" style={{ top: TOP, bottom: onSide ? tool ? 48 : 0 : tool ? 95 : 8 }} onPointerDown={down} onClick={tap} onContextMenu={onRightClick}>
       <div className="grid">
         <div ref={rows} className="rows">{Array.from({ length: high - low + 1 }, (_, i) => high - i).map(m => <i key={m} className={m % 12 === 0 ? 'c' : m % 12 === 7 ? 'g' : ''} />)}</div>
         <div ref={shade}>{t.regions.filter(r => r.notes).map(r => <i key={r.id} className="part" style={{ left: r.start * scale, width: r.dur * scale }} />)}</div>

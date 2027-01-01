@@ -119,7 +119,7 @@ function Studio() {
   const shown = still() ? tab : page, open = openPanel(u)
   return <>
     <TopBar tabs={[...TABS]} tab={tab} onExit={exit} onSave={() => ui.set({ slot: 'save', panel: null })} onTab={openTab} />
-    {isDesktop && <div className="howie-top-badge"><img src="/howie-icon.png" alt="HowieBand" /><span>HowieBand</span></div>}
+    {isDesktop && <div className="howie-top-badge"><img src="/howie-icon.png" alt="HowieBand" /><span>HowieBand</span><button type="button" className="desk-help-btn" aria-label="Shortcuts" onClick={() => void import('./desktop').then(m => m.toggleShortcuts())}>?</button></div>}
     <main className="stage">
       <div key={shown} className={still() ? 'view' : 'view in'}>
         {shown === 'settings' ? <Settings /> : <>

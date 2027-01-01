@@ -16,6 +16,9 @@ import { silent } from '../rules'
 import { own } from '../lang'
 import { useWide } from '../wide'
 
+import { openMenu } from './Mixer'
+import { isDesktop } from '../studio'
+
 export const laneHeight = (t: Track) => t.collapsed ? 32 : 84
 /** The lane and the takes under it. */
 export const rowSize = (t: Track) => laneHeight(t) + takeRows(t) * TAKE
@@ -56,6 +59,11 @@ export const RegionBox = memo(function RegionBox({ r, t, px, sel, more, shown, r
   const tap = (e: React.MouseEvent) => {
     e.stopPropagation()
     if (ui.get().slot === 'automation' || project.get().transport !== 'stopped') return
+    if (isDesktop && (e.shiftKey || e.metaKey || e.ctrlKey)) {
+      if (project.get().selectedRegion) toggle(r.id)
+      else { project.set({ selectedTrack: t.id, selectedRegion: r.id }); ui.set({ slot: 'regionToolbar', panel: null, pasteAt: null }) }
+      return
+    }
     const second = twice.tap(e)
     if (more || ui.get().also.length) { ui.set({ also: [] }); project.set({ selectedTrack: t.id, selectedRegion: r.id }); return ui.set({ slot: 'regionToolbar', panel: null }) }
     if (second && !page) return openRegion(t, r)
@@ -63,6 +71,14 @@ export const RegionBox = memo(function RegionBox({ r, t, px, sel, more, shown, r
     const open = ui.get().slot === 'regionToolbar'
     project.set({ selectedTrack: t.id, selectedRegion: r.id })
     ui.set(sel && open ? { slot: null, panel: null } : { slot: 'regionToolbar', panel: null, pasteAt: null })
+  }
+  const rightClick = (e: React.MouseEvent) => {
+    if (!isDesktop) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (ui.get().slot === 'automation' || project.get().transport !== 'stopped') return
+    if (!lit) { ui.set({ also: [] }); project.set({ selectedTrack: t.id, selectedRegion: r.id }) }
+    ui.set({ slot: 'regionToolbar', panel: 'menu', pasteAt: null })
   }
   /** The region under a finger that is on a dot. */
   const below = (e: { currentTarget: Element; clientX: number; clientY: number }) => { const song = e.currentTarget.closest('.song'); return document.elementsFromPoint(e.clientX, e.clientY).find(n => n.matches('.region') && song?.contains(n)) as HTMLElement | undefined }
@@ -85,12 +101,12 @@ export const RegionBox = memo(function RegionBox({ r, t, px, sel, more, shown, r
     if (e.button || ui.get().slot === 'automation') return
     twice.down(e)
     if (project.get().selectedRegion && (!sel || page || ui.get().also.length)) hold(e, () => { if (lit) letGo(e.pointerId); toggle(r.id) }, page)
-    if (lit) dragRegion(e, r.id, 'move', rowAt)
+    if (lit || (isDesktop && !e.shiftKey && !e.metaKey && !e.ctrlKey && project.get().transport === 'stopped')) dragRegion(e, r.id, 'move', rowAt)
   }
   return <>
-    {loopW > 0 && <span className="region ghost" data-id={r.id} style={{ left: left + w, width: loopW, height }} onPointerDown={down} onClick={tap}>{pattern ? Array.from({ length: Math.ceil(loopW / w - .001) }, (_, k) => <span key={k} className="copy" style={{ left: k * w, width: w }}><Letter n={r.pattern!} w={w} /></span>) : <Copies r={r} px={px} n={Math.ceil(loopW / w)} />}</span>}
+    {loopW > 0 && <span className="region ghost" data-id={r.id} style={{ left: left + w, width: loopW, height }} onPointerDown={down} onClick={tap} onContextMenu={rightClick}>{pattern ? Array.from({ length: Math.ceil(loopW / w - .001) }, (_, k) => <span key={k} className="copy" style={{ left: k * w, width: w }}><Letter n={r.pattern!} w={w} /></span>) : <Copies r={r} px={px} n={Math.ceil(loopW / w)} />}</span>}
     {lit && loopW > 0 && <span className="loopline" style={{ left, width: w + loopW, height }} />}
-    <button className={['region', lit && 'sel', loopW > 0 && 'loops'].filter(Boolean).join(' ')} data-id={r.id} aria-label={regionLabel(p, t, r)} style={{ left, width: w + 1, height }} onPointerDown={down} onClick={tap}>
+    <button className={['region', lit && 'sel', loopW > 0 && 'loops'].filter(Boolean).join(' ')} data-id={r.id} aria-label={regionLabel(p, t, r)} style={{ left, width: w + 1, height }} onPointerDown={down} onClick={tap} onContextMenu={rightClick}>
       <span className="wave" style={{ transform: `scale(1, ${10 ** ((r.gain ?? 0) / 20)})` }}>{pattern ? <Letter n={r.pattern!} w={w} /> : <Waveform r={r} px={px} />}</span>
       {!!(r.fadeIn || r.fadeOut) && <svg className="fade" viewBox={`0 0 ${w} 80`} preserveAspectRatio="none"><path d={`M0 80L${(r.fadeIn ?? 0) * px} 0 M${w - (r.fadeOut ?? 0) * px} 0L${w} 80`} /></svg>}
     </button>
@@ -196,15 +212,26 @@ export function Arrange() {
       ui.set({ slot: 'regionToolbar', panel: 'paste', pasteAt: { track: id ?? null, x: e.clientX - b.left, y: e.clientY - b.top } })
     }
   }
+  const laneRightClick = (e: React.MouseEvent) => {
+    if (!isDesktop || project.get().transport !== 'stopped') return
+    if ((e.target as HTMLElement).closest('.region, .mixlayer, .names')) return
+    e.preventDefault()
+    const id = rowAt(e.clientY), lane = p.tracks.find(t => t.id === id)
+    if (id) project.set({ selectedTrack: id, selectedRegion: null })
+    if (lane?.kind !== 'instrument' || fits(lane)) {
+      const b = box.current!.getBoundingClientRect()
+      ui.set({ slot: 'regionToolbar', panel: 'paste', pasteAt: { track: id ?? null, x: e.clientX - b.left, y: e.clientY - b.top } })
+    }
+  }
   const tools = slot === 'regionToolbar' && (!panel || ['menu', 'ai', 'paste'].includes(panel))
   return <div className="arr" ref={box}>
     <div className="playhead" style={{ top: 21, bottom: `calc(var(--bar) + ${chips ? 55 : 3}px)` }} />
     <div ref={list} className="lanes" style={{ bottom: `calc(var(--bar) + ${chips ? 52 - under : 0}px)` }}>
-      <div className="content" style={{ minHeight: '100%', height: rows + foot }} {...(mixer ? {} : boxed)} onClick={laneTap}>
+      <div className="content" style={{ minHeight: '100%', height: rows + foot }} {...(mixer ? {} : boxed)} onClick={laneTap} onContextMenu={laneRightClick}>
         {p.tracks.map((t, i) => <div key={t.id} className={t.id === p.selectedTrack ? 'lane sel' : 'lane'} style={{ ...colorVar(t, grey(i)), top: tops[i], height: rowSize(t) }} />)}
         <div className="clip"><div ref={song} className="song">
           <div className="names">
-            {p.tracks.map((t, i) => <div key={t.id} style={{ ...colorVar(t, grey(i)), top: tops[i], height: laneHeight(t) }} className={t.collapsed ? 'low' : ''} onPointerDown={pull}>
+            {p.tracks.map((t, i) => <div key={t.id} style={{ ...colorVar(t, grey(i)), top: tops[i], height: laneHeight(t) }} className={t.collapsed ? 'low' : ''} onPointerDown={pull} onContextMenu={e => { if (!isDesktop) return; e.preventDefault(); e.stopPropagation(); project.set({ selectedTrack: t.id }); openMenu(t.id, { left: Math.min(e.clientX, window.innerWidth - 170), top: Math.min(e.clientY, window.innerHeight - 280) }) }}>
               <button className="name" {...trackPress(t, true)}><span className="t">{own(t.name)}</span></button>
               {!t.collapsed && <button className={t.fx ? 'fx custom' : 'fx'} onClick={e => { e.stopPropagation(); project.set({ selectedTrack: t.id }); ui.set({ slot: 'fx' }) }}>{t.fx ? <>FX <b>{t.fx}</b></> : '+FX'}</button>}
             </div>)}

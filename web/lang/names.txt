@@ -681,3 +681,15 @@ play line after it
 Last take: *
 Midi
 HowieBand
+Alt + Click
+Ctrl+
+Del
+Enter
+Esc
+R / Enter
+S / Del
+Shift + Drag
+Space
+*S / *Shift+E
+*Shift+Z
+*Z / *Shift+Z
